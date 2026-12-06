@@ -19,6 +19,19 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.FilterChip
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
@@ -117,7 +130,7 @@ private fun ZamanApp() {
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 when (selected) {
-                    "TV" -> DetailScreen("Canlı TV", "Kanal listeniz burada görüntülenecek.", Icons.Default.Tv)
+                    "TV", "Canlı TV" -> TvScreen()
                     "Radyo" -> DetailScreen("Radyo", "Radyo istasyonlarınızı burada dinleyebilirsiniz.", Icons.Default.Radio)
                     "Vakitler" -> PrayerScreen()
                     "Ayarlar" -> DetailScreen("Ayarlar", "Şehir, tema, bildirim ve oynatıcı tercihleri.", Icons.Default.Settings)
@@ -173,6 +186,7 @@ private fun HomeScreen(onSelect: (String) -> Unit) {
                     FeatureCard(item, Modifier.weight(1f)) { onSelect(
                         when(item.title) {
                             "Namaz Vakitleri" -> "Vakitler"
+                            "Canlı TV" -> "TV"
                             else -> item.title
                         }
                     ) }
@@ -263,6 +277,175 @@ private fun PrayerScreen() {
                 Text("--:--", color = Muted, fontWeight = FontWeight.SemiBold)
             }
             HorizontalDivider(color = Color(0xFF263247))
+        }
+    }
+}
+
+
+private data class TvChannel(val name: String, val category: String, val url: String)
+
+private val turkishChannels = listOf(
+    TvChannel("A Haber HD", "Haber", "https://79.76.50.223/live/iOS/SiNETECH/39287.ts"),
+    TvChannel("ATV FHD", "Genel", "https://79.76.50.223/live/iOS/SiNETECH/39436.ts"),
+    TvChannel("Kanal D FHD", "Genel", "https://79.76.50.223/live/iOS/SiNETECH/39889.ts"),
+    TvChannel("Show TV FHD", "Genel", "https://79.76.50.223/live/iOS/SiNETECH/40160.ts"),
+    TvChannel("TRT 1 FHD", "Genel", "https://79.76.50.223/live/iOS/SiNETECH/40295.ts"),
+    TvChannel("TRT 2 HD", "Belgesel", "https://79.76.50.223/live/iOS/SiNETECH/39355.ts"),
+    TvChannel("TRT Haber HD", "Haber", "https://79.76.50.223/live/iOS/SiNETECH/39358.ts"),
+    TvChannel("TRT Spor FHD", "Spor", "https://79.76.50.223/live/iOS/SiNETECH/40336.ts"),
+    TvChannel("TRT Spor Yıldız HD", "Spor", "https://79.76.50.223/live/iOS/SiNETECH/40341.ts"),
+    TvChannel("TRT Belgesel HD", "Belgesel", "https://79.76.50.223/live/iOS/SiNETECH/39357.ts"),
+    TvChannel("TRT Çocuk HD", "Çocuk", "https://79.76.50.223/live/iOS/SiNETECH/39361.ts"),
+    TvChannel("TRT Müzik HD", "Müzik", "https://79.76.50.223/live/iOS/SiNETECH/40330.ts"),
+    TvChannel("TRT Avaz", "Genel", "https://79.76.50.223/live/iOS/SiNETECH/39356.ts"),
+    TvChannel("TRT Kürdi", "Genel", "https://79.76.50.223/live/iOS/SiNETECH/39359.ts"),
+    TvChannel("TRT Türk", "Genel", "https://79.76.50.223/live/iOS/SiNETECH/39364.ts"),
+    TvChannel("TRT World", "Haber", "https://79.76.50.223/live/iOS/SiNETECH/40348.ts"),
+    TvChannel("TV8 FHD", "Genel", "https://79.76.50.223/live/iOS/SiNETECH/40388.ts"),
+    TvChannel("TVNET HD", "Haber", "https://79.76.50.223/live/iOS/SiNETECH/39369.ts"),
+    TvChannel("NTV HD", "Haber", "https://79.76.50.223/live/iOS/SiNETECH/39330.ts"),
+    TvChannel("HaberTürk HD", "Haber", "https://79.76.50.223/live/iOS/SiNETECH/39314.ts"),
+    TvChannel("Haber Global HD", "Haber", "https://79.76.50.223/live/iOS/SiNETECH/39313.ts"),
+    TvChannel("TGRT Haber HD", "Haber", "https://79.76.50.223/live/iOS/SiNETECH/39352.ts"),
+    TvChannel("Flash Haber TV", "Haber", "https://79.76.50.223/live/iOS/SiNETECH/39784.ts"),
+    TvChannel("Ulusal Kanal", "Haber", "https://79.76.50.223/live/iOS/SiNETECH/40402.ts"),
+    TvChannel("Sözcü TV", "Haber", "https://79.76.50.223/live/iOS/SiNETECH/39348.ts"),
+    TvChannel("Beyaz TV FHD", "Genel", "https://79.76.50.223/live/iOS/SiNETECH/39538.ts"),
+    TvChannel("NOW TV FHD", "Genel", "https://79.76.50.223/live/iOS/SiNETECH/40027.ts"),
+    TvChannel("A Spor FHD", "Spor", "https://79.76.50.223/live/iOS/SiNETECH/39385.ts"),
+    TvChannel("A Para", "Haber", "https://79.76.50.223/live/iOS/SiNETECH/39380.ts"),
+    TvChannel("Bloomberg HT HD", "Haber", "https://79.76.50.223/live/iOS/SiNETECH/39295.ts"),
+    TvChannel("CNN Türk HD", "Haber", "https://79.76.50.223/live/iOS/SiNETECH/39298.ts"),
+    TvChannel("DMAX HD", "Belgesel", "https://79.76.50.223/live/iOS/SiNETECH/39302.ts"),
+    TvChannel("Discovery Channel HD", "Belgesel", "https://79.76.50.223/live/iOS/SiNETECH/39300.ts"),
+    TvChannel("National Geographic HD", "Belgesel", "https://79.76.50.223/live/iOS/SiNETECH/39324.ts"),
+    TvChannel("Eurosport 1 HD", "Spor", "https://79.76.50.223/live/iOS/SiNETECH/39307.ts"),
+    TvChannel("Eurosport 2 HD", "Spor", "https://79.76.50.223/live/iOS/SiNETECH/39308.ts"),
+    TvChannel("S Sport Plus FHD", "Spor", "https://79.76.50.223/live/iOS/SiNETECH/40113.ts"),
+    TvChannel("S Sport 2", "Spor", "https://79.76.50.223/live/iOS/SiNETECH/39346.ts"),
+    TvChannel("Exxen TV Spor 1 HD", "Spor", "https://79.76.50.223/live/iOS/SiNETECH/39756.ts"),
+    TvChannel("Exxen Sports 1", "Spor", "https://79.76.50.223/live/iOS/SiNETECH/39744.ts"),
+    TvChannel("Minika Go", "Çocuk", "https://79.76.50.223/live/iOS/SiNETECH/39321.ts"),
+    TvChannel("Minika Çocuk", "Çocuk", "https://79.76.50.223/live/iOS/SiNETECH/39322.ts"),
+    TvChannel("Diyanet TV", "Dini", "https://79.76.50.223/live/iOS/SiNETECH/39672.ts"),
+    TvChannel("Dost TV", "Dini", "https://79.76.50.223/live/iOS/SiNETECH/39685.ts"),
+    TvChannel("Number1 Türk HD", "Müzik", "https://79.76.50.223/live/iOS/SiNETECH/39331.ts"),
+    TvChannel("Kral Pop HD", "Müzik", "https://79.76.50.223/live/iOS/SiNETECH/39929.ts"),
+    TvChannel("Kral TV", "Müzik", "https://79.76.50.223/live/iOS/SiNETECH/39932.ts"),
+    TvChannel("Bengütürk", "Haber", "https://79.76.50.223/live/iOS/SiNETECH/39293.ts")
+)
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun TvScreen() {
+    val context = LocalContext.current
+    var selectedChannel by remember { mutableStateOf<TvChannel?>(null) }
+    var category by remember { mutableStateOf("Tümü") }
+    var search by remember { mutableStateOf("") }
+    val player = remember(context) { ExoPlayer.Builder(context).build() }
+
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    LaunchedEffect(selectedChannel) {
+        val channel = selectedChannel
+        if (channel == null) {
+            player.stop()
+            player.clearMediaItems()
+        } else {
+            player.setMediaItem(MediaItem.fromUri(channel.url))
+            player.prepare()
+            player.playWhenReady = true
+        }
+    }
+
+    val categories = listOf("Tümü", "Genel", "Haber", "Spor", "Belgesel", "Çocuk", "Müzik", "Dini")
+    val filtered = turkishChannels.filter {
+        (category == "Tümü" || it.category == category) &&
+            it.name.contains(search, ignoreCase = true)
+    }
+
+    Column(Modifier.fillMaxSize().background(Night).padding(horizontal = 22.dp, vertical = 18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("TÜRKİYE CANLI TV", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text("Yayınlar", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                Text("${turkishChannels.size} kanal • Kullanıcının sağladığı M3U listesinden", color = Muted, fontSize = 11.sp)
+            }
+            Text("ZAMAN", color = Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(14.dp))
+        if (selectedChannel != null) {
+            Surface(color = Color.Black, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(210.dp)) {
+                AndroidView(
+                    factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true; controllerAutoShow = true } },
+                    update = { it.player = player },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Şu an: ${selectedChannel?.name}", color = Gold, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(10.dp))
+        } else {
+            Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(120.dp)) {
+                Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.Center) {
+                    Text("Bir kanal seçin", color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Kanalı seçtiğinizde yayın oynatıcı burada açılır.", color = Muted, fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        OutlinedTextField(
+            value = search, onValueChange = { search = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text("Kanal ara…", color = Muted) },
+            leadingIcon = { Icon(Icons.Default.Search, null, tint = Gold) },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = White, unfocusedTextColor = White,
+                focusedBorderColor = Gold, unfocusedBorderColor = Color(0xFF354258),
+                cursorColor = Gold
+            )
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            categories.forEach { item ->
+                FilterChip(
+                    selected = category == item,
+                    onClick = { category = item },
+                    label = { Text(item) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Gold, selectedLabelColor = Night,
+                        labelColor = Muted
+                    )
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            items(filtered) { channel ->
+                val isSelected = selectedChannel == channel
+                Surface(
+                    onClick = { selectedChannel = channel },
+                    color = if (isSelected) Color(0xFF302A1F) else Panel,
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(
+                        if (isSelected) 1.5.dp else 1.dp,
+                        if (isSelected) Gold else Color(0xFF263247)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Tv, null, tint = Gold, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(channel.name, color = White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(channel.category, color = Muted, fontSize = 11.sp)
+                        }
+                        Icon(if (isSelected) Icons.Default.Equalizer else Icons.Default.PlayArrow, null, tint = Gold)
+                    }
+                }
+            }
         }
     }
 }
